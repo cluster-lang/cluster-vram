@@ -17,7 +17,8 @@ Copy or reference `src/` from any `.cl` project:
 | [gpu_vdb.cl](src/gpu_vdb.cl) | VRAM-resident Vector Similarity Search (`vdb_create`, `vdb_search`, `vdb_free`) and numeric column dot-product (`gpu_col_dot`) |
 | [gpu_gfx.cl](src/gpu_gfx.cl) | Raytraced scene PPM renderer (`gpu_ray_render_ppm`), Mandelbrot renderer (`gpu_mandelbrot_ppm`), and GLSL 4.30 / PTX (`sm_21`) / WGSL shader emitters (`gemm`, `rmsnorm`, `sobel`, `crc32`) |
 | [gpu_hash.cl](src/gpu_hash.cl) | `gpu_crc32_bytes`, 4 KB block fingerprinting (`gpu_fnv1a_block_hashes`), and Shannon entropy (`gpu_shannon_entropy`) |
-| [gpu_worker.cl](src/gpu_worker.cl) | OS-less GPU worker swarm (`gpu_swarm_run_steps`) & VRAM-resident columnar database backend (`gpu_table_create`, `gpu_table_query_batch`) |
+| [gpu_worker.cl](src/gpu_worker.cl) | OS-less GPU worker swarm (`gpu_swarm_run_steps`, `gpu_swarm_run_nonlinear` with `GEMM→RMSNorm→SwiGLU`) & VRAM-resident columnar DB (`gpu_table_create`, `gpu_table_query_batch`) |
+| [gpu_io.cl](src/gpu_io.cl) | Numeric CSV loader (`io_load_csv_matrix`) & binary `.cvdb` persistence (`io_save_cvdb`, `io_load_cvdb`) |
 
 See [examples/import_demo.cl](examples/import_demo.cl) for a complete working example.
 
@@ -29,12 +30,16 @@ See [examples/import_demo.cl](examples/import_demo.cl) for a complete working ex
 ./bin/cluster-vram info
 ./bin/cluster-vram bench --size 256
 ./bin/cluster-vram swarm-bench --rows 20000 --cols 64 --queries 32
+./bin/cluster-vram swarm-nl
 ./bin/cluster-vram db-scan 10000 32
 ./bin/cluster-vram vsearch 20000 64 5
+./bin/cluster-vram vsearch-q4 20000 64 5
+./bin/cluster-vram load-csv data.csv 5
+./bin/cluster-vram serve [--device 0]
 ./bin/cluster-vram dft 128
 ./bin/cluster-vram ray 320 240 -o scene.ppm
 ./bin/cluster-vram fractal 320 240 -o mandelbrot.ppm
-./bin/cluster-vram shader glsl sobel
+./bin/cluster-vram shader glsl vm
 ./bin/cluster-vram shader glsl crc32
 ./bin/cluster-vram hash LICENSE
 ```

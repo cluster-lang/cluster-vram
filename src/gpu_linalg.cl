@@ -118,6 +118,35 @@ fn gpu_rmsnorm(use_gpu: int, &x: vector[float], &w: vector[float], rows: int, di
         r = r + 1
     return out
 
+fn gpu_swiglu(use_gpu: int, &gate: vector[float], &up: vector[float]) -> vector[float]:
+    n := gate.len()
+    if n == 0 or up.len() != n:
+        return vector[float]()
+    if use_gpu == 1:
+        bg := gpu_alloc_f32(n)
+        bu := gpu_alloc_f32(n)
+        bo := gpu_alloc_f32(n)
+        if bg.id > 0 and bu.id > 0 and bo.id > 0:
+            if gpu_upload_vec(bg, &gate, 1, n) == 1 and gpu_upload_vec(bu, &up, 1, n) == 1:
+                if gpu_vram_compute_swiglu(GPUBinding(bg.id, n), GPUBinding(bu.id, n), GPUBinding(bo.id, n), n) == 1:
+                    res := gpu_download_vec(bo, 1, n)
+                    gpu_free(bg)
+                    gpu_free(bu)
+                    gpu_free(bo)
+                    if res.len() == n:
+                        return res
+        gpu_free(bg)
+        gpu_free(bu)
+        gpu_free(bo)
+    out := _fvec_zeros(n)
+    i := 0
+    while i < n:
+        x := gate[i]
+        sig := 1.0 / (1.0 + exp(-x))
+        out[i] = (x * sig) * up[i]
+        i = i + 1
+    return out
+
 // GPU-Accelerated Discrete Fourier Transform (DFT) via GEMM:
 // Computes magnitude spectrum |X[k]| for real signal x[0..n-1].
 // Builds cos/sin basis matrices and dispatches 2 matrix-vector/GEMM multiplies on GPU.

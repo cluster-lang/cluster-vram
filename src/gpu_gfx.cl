@@ -104,6 +104,35 @@ fn glsl_emit_crc32_batch() -> string:
             "    }\n" +
             "    crcs[bid] = ~crc;\n}\n")
 
+fn glsl_emit_vm_swarm() -> string:
+    return ("#version 430 core\n" +
+            "layout (local_size_x = 128) in;\n\n" +
+            "layout(std430, binding = 0) buffer Program { uint code[]; };\n" +
+            "layout(std430, binding = 1) buffer States  { int regs[]; };\n" +
+            "uniform uint code_len;\nuniform uint num_vms;\nuniform uint stride;\n\n" +
+            "void main() {\n" +
+            "    uint vid = gl_GlobalInvocationID.x;\n" +
+            "    if (vid >= num_vms) return;\n" +
+            "    uint base = vid * stride;\n" +
+            "    uint pc = 0u;\n" +
+            "    uint steps = 0u;\n" +
+            "    while (pc < code_len && steps < 4096u) {\n" +
+            "        uint ins = code[pc++];\n" +
+            "        uint op = ins & 0xFFu;\n" +
+            "        uint rd = (ins >> 8u) & 7u;\n" +
+            "        uint rs = (ins >> 16u) & 7u;\n" +
+            "        int imm = int(ins >> 24u);\n" +
+            "        if (op == 0u) break;\n" +
+            "        else if (op == 1u) regs[base + rd] = imm;\n" +
+            "        else if (op == 2u) regs[base + rd] += regs[base + rs];\n" +
+            "        else if (op == 3u) regs[base + rd] -= regs[base + rs];\n" +
+            "        else if (op == 4u) regs[base + rd] *= regs[base + rs];\n" +
+            "        else if (op == 5u) regs[base + rd] ^= regs[base + rs];\n" +
+            "        else if (op == 6u) pc = uint(imm);\n" +
+            "        else if (op == 7u && regs[base + rd] == 0) pc = uint(imm);\n" +
+            "        steps++;\n" +
+            "    }\n}\n")
+
 fn gpu_emit_shader(target: string, kernel: string) -> string:
     if target == "glsl":
         if kernel == "gemm":
@@ -114,6 +143,8 @@ fn gpu_emit_shader(target: string, kernel: string) -> string:
             return glsl_emit_sobel()
         if kernel == "crc32":
             return glsl_emit_crc32_batch()
+        if kernel == "vm":
+            return glsl_emit_vm_swarm()
         return "// Unknown GLSL kernel: " + kernel
     if target == "ptx":
         m := ptx_module_with_target("cluster_gpu", "sm_21")

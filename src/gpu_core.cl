@@ -40,9 +40,11 @@ fn _ivec_zeros(n: int) -> vector[int]:
         i = i + 1
     return v
 
-fn gpu_open(enable: int = 1) -> GpuContext:
+fn gpu_open(enable: int = 1, device_idx: int = 0) -> GpuContext:
     if enable == 0:
         return GpuContext(0, "CPU", "Software Fallback", 0, 0, 0, 0)
+    if device_idx > 0:
+        gpu_vram_set_device(device_idx)
     ok := gpu_vram_init()
     if ok != 1:
         return GpuContext(0, "CPU", "Unavailable (CPU Fallback)", 0, 0, 0, 0)

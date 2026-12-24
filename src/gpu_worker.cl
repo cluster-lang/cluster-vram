@@ -100,3 +100,58 @@ fn gpu_swarm_run_steps(use_gpu: int, &init_states: vector[float], &rule_weights:
         cur = _cpu_matmul(&cur, &rule_weights, num_workers, dim, dim)
         s = s + 1
     return cur
+
+// Non-Linear OS-Less Worker Swarm:
+// Runs `steps` ticks of (GEMM -> RMSNorm -> SwiGLU) completely in GPU VRAM ping-pong buffers.
+fn gpu_swarm_run_nonlinear(use_gpu: int, &init_states: vector[float], &w_gate: vector[float], &w_up: vector[float], &norm_w: vector[float], num_workers: int, dim: int, steps: int) -> vector[float]:
+    if num_workers <= 0 or dim <= 0 or steps <= 0:
+        return vector[float]()
+    n := num_workers * dim
+    if init_states.len() < n or w_gate.len() < dim * dim or w_up.len() < dim * dim or norm_w.len() < dim:
+        return vector[float]()
+
+    if use_gpu == 1:
+        ba := gpu_alloc_f32(n)
+        bn := gpu_alloc_f32(n)
+        bg := gpu_alloc_f32(n)
+        bu := gpu_alloc_f32(n)
+        bwg := gpu_alloc_f32(dim * dim)
+        bwu := gpu_alloc_f32(dim * dim)
+        bnw := gpu_alloc_f32(dim)
+        if ba.id > 0 and bn.id > 0 and bg.id > 0 and bu.id > 0 and bwg.id > 0 and bwu.id > 0 and bnw.id > 0:
+            ok := gpu_upload_vec(ba, &init_states, num_workers, dim)
+            ok = ok & gpu_upload_vec(bwg, &w_gate, dim, dim)
+            ok = ok & gpu_upload_vec(bwu, &w_up, dim, dim)
+            ok = ok & gpu_upload_vec(bnw, &norm_w, 1, dim)
+            if ok == 1:
+                s := 0
+                ok_all := 1
+                while s < steps and ok_all == 1:
+                    if gpu_vram_compute_rmsnorm(GPUBinding(ba.id, n), GPUBinding(bnw.id, dim), GPUBinding(bn.id, n), num_workers, dim, 0.00001) != 1:
+                        ok_all = 0
+                    elif gpu_vram_compute_gemm(GPUBinding(bn.id, n), GPUBinding(bwg.id, dim * dim), GPUBinding(bg.id, n), num_workers, dim, dim) != 1:
+                        ok_all = 0
+                    elif gpu_vram_compute_gemm(GPUBinding(bn.id, n), GPUBinding(bwu.id, dim * dim), GPUBinding(bu.id, n), num_workers, dim, dim) != 1:
+                        ok_all = 0
+                    elif gpu_vram_compute_swiglu(GPUBinding(bg.id, n), GPUBinding(bu.id, n), GPUBinding(ba.id, n), n) != 1:
+                        ok_all = 0
+                    s = s + 1
+                if ok_all == 1:
+                    out := gpu_download_vec(ba, num_workers, dim)
+                    gpu_free(ba); gpu_free(bn); gpu_free(bg); gpu_free(bu)
+                    gpu_free(bwg); gpu_free(bwu); gpu_free(bnw)
+                    if out.len() == n:
+                        return out
+        gpu_free(ba); gpu_free(bn); gpu_free(bg); gpu_free(bu)
+        gpu_free(bwg); gpu_free(bwu); gpu_free(bnw)
+
+    // CPU fallback
+    cur := init_states
+    s := 0
+    while s < steps:
+        normed := gpu_rmsnorm(0, &cur, &norm_w, num_workers, dim, 0.00001)
+        g := _cpu_matmul(&normed, &w_gate, num_workers, dim, dim)
+        u := _cpu_matmul(&normed, &w_up, num_workers, dim, dim)
+        cur = gpu_swiglu(0, &g, &u)
+        s = s + 1
+    return cur
