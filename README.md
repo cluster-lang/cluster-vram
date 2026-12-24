@@ -17,6 +17,7 @@ Copy or reference `src/` from any `.cl` project:
 | [gpu_vdb.cl](src/gpu_vdb.cl) | VRAM-resident Vector Similarity Search (`vdb_create`, `vdb_search`, `vdb_free`) and numeric column dot-product (`gpu_col_dot`) |
 | [gpu_gfx.cl](src/gpu_gfx.cl) | Raytraced scene PPM renderer (`gpu_ray_render_ppm`), Mandelbrot renderer (`gpu_mandelbrot_ppm`), and GLSL 4.30 / PTX (`sm_21`) / WGSL shader emitters (`gemm`, `rmsnorm`, `sobel`, `crc32`) |
 | [gpu_hash.cl](src/gpu_hash.cl) | `gpu_crc32_bytes`, 4 KB block fingerprinting (`gpu_fnv1a_block_hashes`), and Shannon entropy (`gpu_shannon_entropy`) |
+| [gpu_worker.cl](src/gpu_worker.cl) | OS-less GPU worker swarm (`gpu_swarm_run_steps`) & VRAM-resident columnar database backend (`gpu_table_create`, `gpu_table_query_batch`) |
 
 See [examples/import_demo.cl](examples/import_demo.cl) for a complete working example.
 
@@ -27,6 +28,8 @@ See [examples/import_demo.cl](examples/import_demo.cl) for a complete working ex
 ```bash
 ./bin/cluster-vram info
 ./bin/cluster-vram bench --size 256
+./bin/cluster-vram swarm-bench --rows 20000 --cols 64 --queries 32
+./bin/cluster-vram db-scan 10000 32
 ./bin/cluster-vram vsearch 20000 64 5
 ./bin/cluster-vram dft 128
 ./bin/cluster-vram ray 320 240 -o scene.ppm
@@ -46,7 +49,9 @@ Tested on **NVIDIA GeForce GT 610 (GF119 / Mesa 25.0.7 NVD9)** with `1631 MB fre
 | :--- | :---: | :---: | :--- |
 | Dense GEMM (`256x256 * 256x256`) | `27 ms` | `29 ms` | Max error `7.8392e-07` |
 | Vector Search (`20,000 x 64`, top-5) | `3 ms` | `27 ms` (+`15 ms` one-time VRAM load) | Both return exact `top1 id=42` |
-| Raytraced Scene (`64x48` PPM) | `5 ms` | — | `9,229` bytes PPM |
+| Columnar DB Multi-Query (`20,000 x 64 x 32 queries`) | `66 ms` | **`60 ms`** (+`12 ms` one-time VRAM load) | **GPU faster**, max error `7.00951e-07` |
+| OS-Less Worker Swarm (`2,048 workers x 64 x 8 ticks`) | `122 ms` | **`91 ms`** | **GPU 25% faster**, ping-pong VRAM, max error `8.91084e-11` |
+| Raytraced Scene (`64x48` PPM) | `4 ms` | — | `9,229` bytes PPM |
 | Mandelbrot (`64x48` PPM) | `1 ms` | — | `9,229` bytes PPM |
 
 ---

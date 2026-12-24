@@ -9,6 +9,7 @@ import "gpu_linalg.cl"
 import "gpu_vdb.cl"
 import "gpu_gfx.cl"
 import "gpu_hash.cl"
+import "gpu_worker.cl"
 
 const CLUSTER_GPU_VERSION: string = "1.0.0"
 
@@ -39,6 +40,8 @@ fn _print_usage():
     println("Usage:")
     println("  cluster-vram info")
     println("  cluster-vram bench [--size N]                 Benchmark CPU vs GPU (GEMM, VDB Search, DFT)")
+    println("  cluster-vram swarm-bench [--rows R --cols C --queries Q]  Benchmark DB batch & worker swarm")
+    println("  cluster-vram db-scan <rows> <cols>            VRAM columnar scoring & filter count")
     println("  cluster-vram vsearch <num_vecs> <dim> <topk>  Run VRAM-resident cosine similarity search")
     println("  cluster-vram dft <n>                          Run GPU-accelerated Discrete Fourier Transform")
     println("  cluster-vram ray <w> <h> -o <out.ppm>         Render raytraced sphere scene to PPM")
@@ -213,6 +216,108 @@ fn _cmd_hash(path: string) -> int:
     println("Entropy : " + str(ent) + " bits/byte")
     return 0
 
+fn _cmd_swarm_bench(rows: int, cols: int, queries: int) -> int:
+    ctx := gpu_open(1)
+    gpu_print_info(&ctx)
+    println("")
+    println("=== [A] Columnar DB Multi-Query Scoring (" + str(rows) + " rows x " + str(cols) + " cols x " + str(queries) + " queries) ===")
+    tbl_data := _fvec_zeros(rows * cols)
+    i := 0
+    while i < rows * cols:
+        tbl_data[i] = float(((i * 29 + 3) % 53) - 26) * 0.01
+        i = i + 1
+    q_data := _fvec_zeros(queries * cols)
+    i = 0
+    while i < queries * cols:
+        q_data[i] = float(((i * 11 + 5) % 31) - 15) * 0.05
+        i = i + 1
+
+    tbl_cpu := gpu_table_create(0, &tbl_data, rows, cols)
+    tc0 := _now_ms()
+    res_cpu := gpu_table_query_batch(&tbl_cpu, &q_data, queries)
+    tc1 := _now_ms()
+    gpu_table_free(&tbl_cpu)
+    println("CPU DB batch : " + str(tc1 - tc0) + " ms (results=" + str(res_cpu.len()) + ")")
+
+    if ctx.enabled == 1:
+        tu0 := _now_ms()
+        tbl_gpu := gpu_table_create(1, &tbl_data, rows, cols)
+        tu1 := _now_ms()
+        tg0 := _now_ms()
+        res_gpu := gpu_table_query_batch(&tbl_gpu, &q_data, queries)
+        tg1 := _now_ms()
+        gpu_table_free(&tbl_gpu)
+        max_d := 0.0
+        i = 0
+        while i < res_cpu.len() and i < res_gpu.len():
+            d := res_cpu[i] - res_gpu[i]
+            if d < 0.0: d = -d
+            if d > max_d: max_d = d
+            i = i + 1
+        println("GPU VRAM load: " + str(tu1 - tu0) + " ms (one-time upload)")
+        println("GPU DB batch : " + str(tg1 - tg0) + " ms (max error=" + str(max_d) + ")")
+
+    println("")
+    nw := 2048
+    dim := 64
+    steps := 8
+    println("=== [B] OS-Less Worker Swarm (" + str(nw) + " workers x " + str(dim) + " state x " + str(steps) + " VRAM ticks) ===")
+    init_s := _fvec_zeros(nw * dim)
+    i = 0
+    while i < nw * dim:
+        init_s[i] = float((i % 19) + 1) * 0.01
+        i = i + 1
+    rules := _fvec_zeros(dim * dim)
+    i = 0
+    while i < dim * dim:
+        rules[i] = float(((i * 7) % 13) - 6) * 0.005
+        i = i + 1
+
+    sc0 := _now_ms()
+    out_cpu := gpu_swarm_run_steps(0, &init_s, &rules, nw, dim, steps)
+    sc1 := _now_ms()
+    println("CPU swarm    : " + str(sc1 - sc0) + " ms")
+
+    if ctx.enabled == 1:
+        sg0 := _now_ms()
+        out_gpu := gpu_swarm_run_steps(1, &init_s, &rules, nw, dim, steps)
+        sg1 := _now_ms()
+        max_sd := 0.0
+        i = 0
+        while i < out_cpu.len() and i < out_gpu.len():
+            d := out_cpu[i] - out_gpu[i]
+            if d < 0.0: d = -d
+            if d > max_sd: max_sd = d
+            i = i + 1
+        println("GPU swarm    : " + str(sg1 - sg0) + " ms (max error=" + str(max_sd) + ")")
+    return 0
+
+fn _cmd_db_scan(rows: int, cols: int) -> int:
+    ctx := gpu_open(1)
+    tbl_data := _fvec_zeros(rows * cols)
+    i := 0
+    while i < rows * cols:
+        tbl_data[i] = float((i % 23) + 1) * 0.1
+        i = i + 1
+    w := _fvec_zeros(cols)
+    i = 0
+    while i < cols:
+        w[i] = 1.0 / float(cols)
+        i = i + 1
+    t0 := _now_ms()
+    tbl := gpu_table_create(ctx.enabled, &tbl_data, rows, cols)
+    scores := gpu_table_query_batch(&tbl, &w, 1)
+    hits := 0
+    i = 0
+    while i < scores.len():
+        if scores[i] > 1.2:
+            hits = hits + 1
+        i = i + 1
+    gpu_table_free(&tbl)
+    t1 := _now_ms()
+    println("DB Scan (" + str(rows) + " x " + str(cols) + ", GPU=" + str(tbl.use_gpu) + "): " + str(hits) + " matching rows (> 1.2) in " + str(t1 - t0) + " ms")
+    return 0
+
 fn main() -> int:
     argc := sys_argc()
     if argc < 1:
@@ -232,6 +337,23 @@ fn main() -> int:
         if argc >= 3 and sys_arg(1) == "--size":
             sz = _parse_int(sys_arg(2))
         return _cmd_bench(sz)
+    if cmd == "swarm-bench":
+        rows := 20000
+        cols := 64
+        queries := 32
+        i := 1
+        while i + 1 < argc:
+            if sys_arg(i) == "--rows": rows = _parse_int(sys_arg(i + 1))
+            if sys_arg(i) == "--cols": cols = _parse_int(sys_arg(i + 1))
+            if sys_arg(i) == "--queries": queries = _parse_int(sys_arg(i + 1))
+            i = i + 2
+        return _cmd_swarm_bench(rows, cols, queries)
+    if cmd == "db-scan":
+        rows := 10000
+        cols := 32
+        if argc >= 2: rows = _parse_int(sys_arg(1))
+        if argc >= 3: cols = _parse_int(sys_arg(2))
+        return _cmd_db_scan(rows, cols)
     if cmd == "vsearch":
         nv := 5000
         dim := 64
