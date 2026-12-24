@@ -67,4 +67,5 @@ bash tests/run_all.sh # Runs full CLI + import_demo verification
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Cluster VRAM — Non-Commercial License — see [LICENSE](LICENSE).
+For benchmark details, see [benchmark.md](benchmark.md).
