@@ -1,6 +1,6 @@
-# cluster-vram
+# `cluster-vram` — Reusable GPU & VRAM Compute Library, Vector Search, Columnar DB & Worker Swarm
 
-**Reusable GPU & VRAM Compute Library + CLI for Cluster (`cluster-lang`)**
+> **Status:** This project is under active development — new features will be continuously added over time, and it is **ready for testing and real-world use**.
 
 `cluster-vram` lets any Cluster project (`cluster-ai`, `cluster-sql`, `cluster-crypt`, `cluster-archiver`, graphics tools, or user apps) import and use your **GPU & dedicated VRAM** through **OpenGL 4.3 SSBO Compute Shaders** — including legacy GPUs like the **NVIDIA GeForce GT 610 (GF119 / Mesa Nouveau)**, as well as modern NVIDIA, AMD, Intel, and Apple GPUs — with automatic CPU fallback when no GPU is present.
 
