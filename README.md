@@ -1,0 +1,65 @@
+# cluster-vram
+
+**Reusable GPU & VRAM Compute Library + CLI for Cluster (`cluster-lang`)**
+
+`cluster-vram` lets any Cluster project (`cluster-ai`, `cluster-sql`, `cluster-crypt`, `cluster-archiver`, graphics tools, or user apps) import and use your **GPU & dedicated VRAM** through **OpenGL 4.3 SSBO Compute Shaders** — including legacy GPUs like the **NVIDIA GeForce GT 610 (GF119 / Mesa Nouveau)**, as well as modern NVIDIA, AMD, Intel, and Apple GPUs — with automatic CPU fallback when no GPU is present.
+
+---
+
+## Modules You Can Import in Any Cluster Project
+
+Copy or reference `src/` from any `.cl` project:
+
+| Module | Purpose |
+| :--- | :--- |
+| [gpu_core.cl](src/gpu_core.cl) | GPU hardware probe (`gpu_open`, `gpu_print_info`), VRAM allocation (`gpu_alloc_f32`, `gpu_alloc_bytes`), upload/download, and tracked `GpuPool` |
+| [gpu_linalg.cl](src/gpu_linalg.cl) | Dense `gpu_matmul`, VRAM-cached `gpu_matmul_cached`, `gpu_vec_add_bias`, `gpu_rmsnorm`, and GPU-accelerated `gpu_dft_magnitude` (DFT via GEMM) |
+| [gpu_vdb.cl](src/gpu_vdb.cl) | VRAM-resident Vector Similarity Search (`vdb_create`, `vdb_search`, `vdb_free`) and numeric column dot-product (`gpu_col_dot`) |
+| [gpu_gfx.cl](src/gpu_gfx.cl) | Raytraced scene PPM renderer (`gpu_ray_render_ppm`), Mandelbrot renderer (`gpu_mandelbrot_ppm`), and GLSL 4.30 / PTX (`sm_21`) / WGSL shader emitters (`gemm`, `rmsnorm`, `sobel`, `crc32`) |
+| [gpu_hash.cl](src/gpu_hash.cl) | `gpu_crc32_bytes`, 4 KB block fingerprinting (`gpu_fnv1a_block_hashes`), and Shannon entropy (`gpu_shannon_entropy`) |
+
+See [examples/import_demo.cl](examples/import_demo.cl) for a complete working example.
+
+---
+
+## CLI Usage
+
+```bash
+./bin/cluster-vram info
+./bin/cluster-vram bench --size 256
+./bin/cluster-vram vsearch 20000 64 5
+./bin/cluster-vram dft 128
+./bin/cluster-vram ray 320 240 -o scene.ppm
+./bin/cluster-vram fractal 320 240 -o mandelbrot.ppm
+./bin/cluster-vram shader glsl sobel
+./bin/cluster-vram shader glsl crc32
+./bin/cluster-vram hash LICENSE
+```
+
+---
+
+## Verified Hardware & Benchmark Results
+
+Tested on **NVIDIA GeForce GT 610 (GF119 / Mesa 25.0.7 NVD9)** with `1631 MB free / 2039 MB total` VRAM over OpenGL 4.3 SSBO:
+
+| Workload | CPU Time | GT 610 GPU Time | Notes |
+| :--- | :---: | :---: | :--- |
+| Dense GEMM (`256x256 * 256x256`) | `27 ms` | `29 ms` | Max error `7.8392e-07` |
+| Vector Search (`20,000 x 64`, top-5) | `3 ms` | `27 ms` (+`15 ms` one-time VRAM load) | Both return exact `top1 id=42` |
+| Raytraced Scene (`64x48` PPM) | `5 ms` | — | `9,229` bytes PPM |
+| Mandelbrot (`64x48` PPM) | `1 ms` | — | `9,229` bytes PPM |
+
+---
+
+## Build & Test
+
+```bash
+./build_all.sh        # Builds Linux (bin/cluster-vram), Windows (bin/cluster-vram.exe), macOS (bin/cluster-vram-macos-arm64)
+bash tests/run_all.sh # Runs full CLI + import_demo verification
+```
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
