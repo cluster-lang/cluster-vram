@@ -14,8 +14,7 @@ import "gpu_io.cl"
 
 const CLUSTER_GPU_VERSION: string = "1.1.0"
 
-fn _now_ms() -> int:
-    return sys_monotonic_ns() / 1000000
+fn _now_ms() -> int = sys_monotonic_ns() / 1000000
 
 fn _parse_int(s: string) -> int:
     n := str_len(s)
@@ -36,24 +35,24 @@ fn _parse_int(s: string) -> int:
     return val * sign
 
 fn _print_usage():
-    println("cluster-vram " + CLUSTER_GPU_VERSION + " - Reusable GPU & VRAM Compute Library + CLI (Pure Cluster)")
-    println("")
-    println("Usage:")
-    println("  cluster-vram info")
-    println("  cluster-vram bench [--size N]                 Benchmark CPU vs GPU (GEMM, VDB Search, DFT)")
-    println("  cluster-vram swarm-bench [--rows R --cols C --queries Q]  Benchmark DB batch & worker swarm")
-    println("  cluster-vram swarm-nl                         Benchmark non-linear GEMM->RMSNorm->SwiGLU swarm")
-    println("  cluster-vram db-scan <rows> <cols>            VRAM columnar scoring & filter count")
-    println("  cluster-vram vsearch <num_vecs> <dim> <topk>  Run VRAM-resident cosine similarity search")
-    println("  cluster-vram vsearch-q4 <n> <dim> <topk>      Run 4-bit Q4 quantized VRAM similarity search")
-    println("  cluster-vram load-csv <file.csv> [topk]       Load numeric CSV into VRAM & search top-K")
-    println("  cluster-vram serve [--device N]               Persistent stdin/stdout pipe server for Python/apps")
-    println("  cluster-vram dft <n>                          Run GPU-accelerated Discrete Fourier Transform")
-    println("  cluster-vram ray <w> <h> -o <out.ppm>         Render raytraced sphere scene to PPM")
-    println("  cluster-vram fractal <w> <h> -o <out.ppm>     Render Mandelbrot fractal to PPM")
-    println("  cluster-vram shader <glsl|ptx|wgsl> <kernel>  Emit compute shader (gemm|rmsnorm|sobel|crc32|vm)")
-    println("  cluster-vram hash <file>                      Compute CRC32, block hashes & Shannon entropy")
-    println("  cluster-vram --version | --help")
+    put f"cluster-vram {CLUSTER_GPU_VERSION} - Reusable GPU & VRAM Compute Library + CLI (Pure Cluster)"
+    put ""
+    put "Usage:"
+    put "  cluster-vram info"
+    put "  cluster-vram bench [--size N]                 Benchmark CPU vs GPU (GEMM, VDB Search, DFT)"
+    put "  cluster-vram swarm-bench [--rows R --cols C --queries Q]  Benchmark DB batch & worker swarm"
+    put "  cluster-vram swarm-nl                         Benchmark non-linear GEMM->RMSNorm->SwiGLU swarm"
+    put "  cluster-vram db-scan <rows> <cols>            VRAM columnar scoring & filter count"
+    put "  cluster-vram vsearch <num_vecs> <dim> <topk>  Run VRAM-resident cosine similarity search"
+    put "  cluster-vram vsearch-q4 <n> <dim> <topk>      Run 4-bit Q4 quantized VRAM similarity search"
+    put "  cluster-vram load-csv <file.csv> [topk]       Load numeric CSV into VRAM & search top-K"
+    put "  cluster-vram serve [--device N]               Persistent stdin/stdout pipe server for Python/apps"
+    put "  cluster-vram dft <n>                          Run GPU-accelerated Discrete Fourier Transform"
+    put "  cluster-vram ray <w> <h> -o <out.ppm>         Render raytraced sphere scene to PPM"
+    put "  cluster-vram fractal <w> <h> -o <out.ppm>     Render Mandelbrot fractal to PPM"
+    put "  cluster-vram shader <glsl|ptx|wgsl> <kernel>  Emit compute shader (gemm|rmsnorm|sobel|crc32|vm)"
+    put "  cluster-vram hash <file>                      Compute CRC32, block hashes & Shannon entropy"
+    put "  cluster-vram --version | --help"
 
 extern fn fopen(path: ptr, mode: ptr) -> ptr
 extern fn fwrite(buf: ptr, size: int, count: int, fp: ptr) -> int
@@ -346,13 +345,11 @@ fn _cmd_vsearch_q4(num_vecs: int, dim: int, topk: int) -> int:
     t1 := _now_ms()
     hits := vdb_search_q4(&idx, &q, topk)
     t2 := _now_ms()
-    println("Q4 Indexed " + str(num_vecs) + " x " + str(dim) + " vectors (GPU=" + str(idx.use_gpu) + ") in " + str(t1 - t0) + " ms")
-    println("VRAM size  : " + str(q4_bytes) + " bytes (vs " + str(f32_bytes) + " bytes f32)")
-    println("Q4 Query   : " + str(t2 - t1) + " ms (expected match id=" + str(target_id) + "):")
-    i = 0
-    while i < hits.len():
-        println("  #" + str(i + 1) + " id=" + str(hits[i].index) + " score=" + str(hits[i].score))
-        i = i + 1
+    put f"Q4 Indexed {num_vecs} x {dim} vectors (GPU={idx.use_gpu}) in {t1 - t0} ms"
+    put f"VRAM size  : {q4_bytes} bytes (vs {f32_bytes} bytes f32)"
+    put f"Q4 Query   : {t2 - t1} ms (expected match id={target_id}):"
+    for idx_hit, h in hits:
+        put f"  #{idx_hit + 1} id={h.index} score={h.score}"
     vdb_free_q4(&idx)
     return 0
 

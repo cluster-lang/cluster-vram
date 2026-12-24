@@ -4,20 +4,15 @@
 import std.math
 
 fn gpu_crc32_bytes(&data: vector[int]) -> int:
-    crc := 4294967295
-    i := 0
-    n := data.len()
-    while i < n:
+    mut crc := 4294967295
+    for i in 0..data.len():
         b := data[i] & 255
         crc = crc ^ b
-        k := 0
-        while k < 8:
+        for k in 0..8:
             if (crc & 1) == 1:
                 crc = ((crc >> 1) & 2147483647) ^ 3988292384
             else:
                 crc = (crc >> 1) & 2147483647
-            k = k + 1
-        i = i + 1
     return (crc ^ 4294967295) & 4294967295
 
 fn gpu_fnv1a_block_hashes(&data: vector[int], block_size: int) -> vector[int]:
@@ -45,22 +40,16 @@ fn gpu_shannon_entropy(&data: vector[int]) -> float:
     if n == 0:
         return 0.0
     counts := vector[int]()
-    i := 0
-    while i < 256:
+    for _ in 0..256:
         counts.push(0)
-        i = i + 1
-    i = 0
-    while i < n:
+    for i in 0..n:
         b := data[i] & 255
         counts[(b)] = counts[(b)] + 1
-        i = i + 1
-    ent := 0.0
+    mut ent := 0.0
     total_f := float(n)
-    b := 0
-    while b < 256:
+    for b in 0..256:
         c := counts[b]
         if c > 0:
             p := float(c) / total_f
             ent = ent - p * (log(p) / 0.6931471805599453)
-        b = b + 1
     return ent

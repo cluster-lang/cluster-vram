@@ -26,18 +26,14 @@ struct GpuPool:
 
 fn _fvec_zeros(n: int) -> vector[float]:
     v := vector[float]()
-    i := 0
-    while i < n:
+    for i in 0..n:
         v.push(0.0)
-        i = i + 1
     return v
 
 fn _ivec_zeros(n: int) -> vector[int]:
     v := vector[int]()
-    i := 0
-    while i < n:
+    for i in 0..n:
         v.push(0)
-        i = i + 1
     return v
 
 fn gpu_open(enable: int = 1, device_idx: int = 0) -> GpuContext:
@@ -58,12 +54,12 @@ fn gpu_open(enable: int = 1, device_idx: int = 0) -> GpuContext:
 
 fn gpu_print_info(&ctx: GpuContext):
     if ctx.enabled == 0:
-        println("[cluster-vram] Status: Disabled / Unavailable (" + ctx.renderer + ")")
+        put f"[cluster-vram] Status: Disabled / Unavailable ({ctx.renderer})"
         return
-    println("[cluster-vram] GPU Active   : " + ctx.vendor + " | " + ctx.renderer)
-    println("[cluster-vram] VRAM         : " + str(ctx.avail_mb) + " MB free / " + str(ctx.total_mb) + " MB total")
-    println("[cluster-vram] Devices      : " + str(ctx.device_count) + " | cuBLAS: " + str(ctx.has_cublas))
-    println("[cluster-vram] Compute API  : OpenGL 4.3 SSBO (GLSL 4.30)")
+    put f"[cluster-vram] GPU Active   : {ctx.vendor} | {ctx.renderer}"
+    put f"[cluster-vram] VRAM         : {ctx.avail_mb} MB free / {ctx.total_mb} MB total"
+    put f"[cluster-vram] Devices      : {ctx.device_count} | cuBLAS: {ctx.has_cublas}"
+    put "[cluster-vram] Compute API  : OpenGL 4.3 SSBO (GLSL 4.30)"
 
 fn gpu_alloc_f32(elements: int) -> GpuBuffer:
     if elements <= 0:
@@ -126,21 +122,17 @@ fn gpu_sample_hex(buf: GpuBuffer, num_bytes: int) -> string:
         return ""
     return gpu_vram_sample_hex(GPUBinding(buf.id, buf.elements), num_bytes)
 
-fn gpu_pool_new() -> GpuPool:
-    return GpuPool(vector[int](), 0)
+fn gpu_pool_new() -> GpuPool = GpuPool(vector[int](), 0)
 
 fn gpu_pool_track(&pool: GpuPool, buf: GpuBuffer) -> GpuBuffer:
     if buf.id > 0:
         pool.buf_ids.push(buf.id)
-        pool.total_bytes = pool.total_bytes + buf.byte_size
+        pool.total_bytes += buf.byte_size
     return buf
 
 fn gpu_pool_free_all(&pool: GpuPool):
-    i := 0
-    while i < pool.buf_ids.len():
-        id := pool.buf_ids[i]
+    for id in pool.buf_ids:
         if id > 0:
             gpu_vram_release(GPUBinding(id, 0))
-        i = i + 1
     pool.buf_ids = vector[int]()
     pool.total_bytes = 0
