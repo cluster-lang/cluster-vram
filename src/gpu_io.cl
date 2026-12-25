@@ -3,7 +3,7 @@
 import std.fs
 import std.strings
 import std.binpack
-import "gpu_core.cl"
+import gpu_core
 
 extern fn fopen(path: ptr, mode: ptr) -> ptr
 extern fn fread(buf: ptr, size: int, count: int, fp: ptr) -> int

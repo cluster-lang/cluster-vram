@@ -4,7 +4,7 @@
 import std.ai.gpu
 import std.tensor
 import std.math
-import "gpu_core.cl"
+import gpu_core
 
 fn _cpu_matmul(&a: vector[float], &b: vector[float], m: int, k: int, n: int) -> vector[float]:
     out := _fvec_zeros(m * n)

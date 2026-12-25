@@ -4,8 +4,8 @@
 
 import std.ai.gpu
 import std.tensor
-import "gpu_core.cl"
-import "gpu_linalg.cl"
+import gpu_core
+import gpu_linalg
 
 struct GpuTable:
     buf_id: int

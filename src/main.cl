@@ -4,13 +4,13 @@ import std.sys
 import std.sysutil
 import std.fs
 import std.strings
-import "gpu_core.cl"
-import "gpu_linalg.cl"
-import "gpu_vdb.cl"
-import "gpu_gfx.cl"
-import "gpu_hash.cl"
-import "gpu_worker.cl"
-import "gpu_io.cl"
+import gpu_core
+import gpu_linalg
+import gpu_vdb
+import gpu_gfx
+import gpu_hash
+import gpu_worker
+import gpu_io
 
 const CLUSTER_GPU_VERSION: string = "1.1.0"
 

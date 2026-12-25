@@ -2,8 +2,8 @@
 // Stores normalized vector matrices inside GPU VRAM and runs parallel similarity search.
 
 import std.math
-import "gpu_core.cl"
-import "gpu_linalg.cl"
+import gpu_core
+import gpu_linalg
 
 struct GpuVectorIndex:
     buf_id: int
